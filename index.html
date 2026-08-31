@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Network Operations Center (NOC) Diagnostic Dashboard</title>
+  <style>
+    :root {
+      --primary: #1e293b;
+      --accent: #0284c7;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      height: 100vh;
+      background-color: var(--bg);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    /* Sidebar Area */
+    .sidebar {
+      width: 320px;
+      min-width: 300px;
+      background-color: #ffffff;
+      border-right: 1px solid var(--border);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background-color: #fee2e2;
+      color: var(--danger);
+      border: 1px solid #fca5a5;
+    }
+
+    .sidebar h2 {
+      font-size: 1.1rem;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 6px;
+      margin-top: 8px;
+    }
+
+    .sidebar p {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .rule-box {
+      background-color: #f1f5f9;
+      border-left: 4px solid var(--accent);
+      padding: 12px;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.85rem;
+      color: #334155;
+    }
+
+    /* Main Area */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    header {
+      background-color: #ffffff;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      background-color: #ffffff;
+      padding: 0 32px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .tab-btn {
+      padding: 12px 14px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--primary);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-container {
+      padding: 28px 32px;
+      flex: 1;
+    }
+
+    .tab-pane {
+      display: none;
+      animation: fadeIn 0.25s ease-in-out;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Dashboard Grid Layout */
+    .grid-layout {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Tables */
+    .custom-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.88rem;
+    }
+
+    .custom-table th, .custom-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .custom-table th {
+      background-color: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .custom-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .val-code {
+      font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      font-weight: 600;
+    }
+
+    /* Terminal Console Window for Tab 4 */
+    .console-box {
+      background-color: #0f172a;
+      color: #38bdf8;
+      font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.85rem;
+      padding: 16px;
+      border-radius: 6px;
+      height: 220px;
+      overflow-y: auto;
+      line-height: 1.6;
+      border: 1px solid #334155;
+    }
+
+    .log-err { color: #f87171; }
+    .log-warn { color: #fbbf24; }
+    .log-info { color: #34d399; }
+
+    /* Diagnostic Assessment Panel */
+    .diagnostic-panel {
+      background-color: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+    }
+
+    .field-group {
+      margin-bottom: 20px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--primary);
+    }
+
+    select {
+      width: 100%;
+      max-width: 480px;
+      padding: 10px 12px;
+      background-color: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: #0369a1;
+    }
+
+    .btn-secondary {
+      background-color: #e2e8f0;
+      color: #334155;
+    }
+
+    .btn-secondary:hover {
+      background-color: #cbd5e1;
+    }
+
+    /* Output Results Box */
+    #diagnostic-output {
+      margin-top: 24px;
+      border-radius: 8px;
+      padding: 24px;
+      display: none;
+      line-height: 1.6;
+    }
+
+    .output-pass {
+      background-color: #f0fdf4;
+      border: 1px solid #86efac;
+      color: #14532d;
+    }
+
+    .output-fail {
+      background-color: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #7f1d1d;
+    }
+
+    .explanation-item {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(0, 0, 0, 0.1);
+      font-size: 0.92rem;
+    }
+
+    .explanation-item h4 {
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar Context -->
+  <aside class="sidebar">
+    <div>
+      <span class="badge">Incident Alert</span>
+      <h2>Network Diagnostics</h2>
+    </div>
+    
+    <p>Following a core infrastructure failure, enterprise users report high latency, fragmented voice calls, and session timeouts across application services. Wireless client groups also encounter intermittent gateway unreachable errors.</p>
+
+    <h2>Assessment Guidelines</h2>
+    <p>Analyze performance indicators across all 4 diagnostic tabs: inspect WAN interfaces, topology node status, RF spectrum health, and system server logs.</p>
+
+    <div class="rule-box">
+      <strong>QoS Threshold Note:</strong> Real-time services (VoIP/Streaming) require a maximum tolerable <strong>packet loss &lt; 0.5%</strong> and <strong>jitter &lt; 5ms</strong> to prevent packet degradation.
+    </div>
+  </aside>
+
+  <!-- Main Diagnostic Workspace -->
+  <main class="main-content">
+    <header>
+      <h1>Operations Center - Interactive Diagnostic Workbench</h1>
+      <span style="font-size: 0.85rem; font-weight: 600; background: #e2e8f0; padding: 6px 12px; border-radius: 4px; color: #334155;">STATUS: INVESTIGATING</span>
+    </header>
+
+    <nav class="nav-tabs">
+      <button class="tab-btn active" onclick="switchPane('wan-health')">1. WAN Uplink Diagnostics</button>
+      <button class="tab-btn" onclick="switchPane('infrastructure-monitoring')">2. Infrastructure & Traffic Monitoring</button>
+      <button class="tab-btn" onclick="switchPane('wireless-spectrum')">3. Wireless Spectrum & RF Health</button>
+      <button class="tab-btn" onclick="switchPane('server-logs')">4. Server & Protocol Logs</button>
+    </nav>
+
+    <div class="tab-container">
+
+      <!-- PANE 1: WAN Health -->
+      <div id="wan-health" class="tab-pane active">
+        
+        <div class="grid-layout">
+          <!-- WAN Uplink Metrics Table -->
+          <div class="card" style="grid-column: span 12;">
+            <div class="card-title">
+              <span>WAN Interface Performance Summary</span>
+              <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">Real-time Telemetry Analytics</span>
+            </div>
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Interface Name</th>
+                  <th>Configured Bandwidth</th>
+                  <th>Cumulative Traffic Volume</th>
+                  <th>Packet Loss %</th>
+                  <th>Avg Latency</th>
+                  <th>Jitter Variance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>WAN Uplink 1 (Fiber Primary)</strong></td>
+                  <td>10 Gbps</td>
+                  <td>26,690 GB Up / 1,708 GB Down</td>
+                  <td><span style="color: var(--danger); font-weight: bold;">2.51%</span></td>
+                  <td class="val-code">24 ms</td>
+                  <td class="val-code">9.5 ms</td>
+                </tr>
+                <tr>
+                  <td><strong>WAN Uplink 2 (Backup Broadband)</strong></td>
+                  <td>1 Gbps</td>
+                  <td>930 GB Up / 138 GB Down</td>
+                  <td><span style="color: var(--success); font-weight: bold;">0.01%</span></td>
+                  <td class="val-code">11 ms</td>
+                  <td class="val-code">3.9 ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- SVG Chart -->
+          <div class="card" style="grid-column: span 12;">
+            <div class="card-title">Uplink Performance & Quality Comparison</div>
+            <svg viewBox="0 0 750 110" style="width: 100%; height: auto; overflow: visible;">
+              <text x="10" y="30" fill="#475569" font-size="13" font-weight="600">WAN 1</text>
+              <rect x="75" y="14" width="360" height="22" rx="4" fill="#e2e8f0" />
+              <rect x="75" y="14" width="280" height="22" rx="4" fill="#ef4444" />
+              <text x="445" y="30" fill="#b91c1c" font-size="12" font-weight="bold">2.51% Loss (High Degradation)</text>
+
+              <text x="10" y="80" fill="#475569" font-size="13" font-weight="600">WAN 2</text>
+              <rect x="75" y="64" width="360" height="22" rx="4" fill="#e2e8f0" />
+              <rect x="75" y="64" width="355" height="22" rx="4" fill="#22c55e" />
+              <text x="445" y="80" fill="#15803d" font-size="12" font-weight="bold">0.01% Loss (Stable Line)</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="diagnostic-panel">
+          <div class="field-group">
+            <label for="q1-select">Question 1: Which WAN uplink interface should be preferred for delay-sensitive traffic like VoIP and real-time streams?</label>
+            <select id="q1-select">
+              <option value="">-- Choose Interface Option --</option>
+              <option value="WAN1">WAN Uplink 1</option>
+              <option value="WAN2">WAN Uplink 2</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- PANE 2: Infrastructure & Traffic -->
+      <div id="infrastructure-monitoring" class="tab-pane">
+        
+        <div class="grid-layout">
+          <!-- Donut Graphic Component -->
+          <div class="card" style="grid-column: span 4;">
+            <div class="card-title">Device Health Profile</div>
+            <div style="display: flex; justify-content: center; align-items: center; padding: 8px 0;">
+              <svg width="140" height="140" viewBox="0 0 42 42">
+                <circle cx="21" cy="21" r="15.91" fill="transparent" stroke="#e2e8f0" stroke-width="5"></circle>
+                <circle cx="21" cy="21" r="15.91" fill="transparent" stroke="#22c55e" stroke-width="5" stroke-dasharray="57 43" stroke-dashoffset="25"></circle>
+                <circle cx="21" cy="21" r="15.91" fill="transparent" stroke="#f59e0b" stroke-width="5" stroke-dasharray="21 79" stroke-dashoffset="68"></circle>
+                <circle cx="21" cy="21" r="15.91" fill="transparent" stroke="#eab308" stroke-width="5" stroke-dasharray="14 86" stroke-dashoffset="47"></circle>
+                <circle cx="21" cy="21" r="15.91" fill="transparent" stroke="#ef4444" stroke-width="5" stroke-dasharray="7 93" stroke-dashoffset="33"></circle>
+              </svg>
+            </div>
+            <div style="font-size: 0.8rem; display: flex; justify-content: space-around; margin-top: 8px; font-weight: 600;">
+              <span style="color: #15803d;">● Up (8)</span>
+              <span style="color: #b45309;">● Warning (3)</span>
+              <span style="color: #b91c1c;">● Down (1)</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Traffic Host Table -->
+          <div class="card" style="grid-column: span 8;">
+            <div class="card-title">Top Host Egress Activity</div>
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Index</th>
+                  <th>Source IP Address</th>
+                  <th>Packets</th>
+                  <th>Flow Count</th>
+                  <th>Transferred Volume</th>
+                </tr>
+              </thead>
+              <tbody id="egress-table-body">
+                <!-- Dynamically Generated on Reset/Load -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="diagnostic-panel">
+          <div class="field-group">
+            <label for="q2-select">Question 2: Which core network component is experiencing total disruption ("Down" state) and impacting wireless users?</label>
+            <select id="q2-select">
+              <option value="">-- Choose Affected Device --</option>
+              <option value="Router A">Router A</option>
+              <option value="WAP 2">Wireless Access Point 2 (WAP 2)</option>
+              <option value="Switch B">Core Switch B</option>
+              <option value="DHCP Server">Primary DHCP Server</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="q3-select">Question 3: Which workstation / source IP address is generating the most network traffic volume?</label>
+            <select id="q3-select">
+              <option value="">-- Choose High-Traffic Source IP --</option>
+              <option value="192.168.40.12">192.168.40.12</option>
+              <option value="172.16.10.45">172.16.10.45</option>
+              <option value="192.168.40.15">192.168.40.15</option>
+              <option value="172.16.10.88">172.16.10.88</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- PANE 3: Wireless Spectrum & RF Health -->
+      <div id="wireless-spectrum" class="tab-pane">
+        <div class="grid-layout">
+          <!-- Access Point RF Table -->
+          <div class="card" style="grid-column: span 7;">
+            <div class="card-title">AP Channel & Congestion Matrix</div>
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Access Point</th>
+                  <th>Band / Channel</th>
+                  <th>Connected Clients</th>
+                  <th>Co-Channel Congestion</th>
+                  <th>Retry Rate %</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>WAP 1</strong></td>
+                  <td>2.4 GHz - Ch 1</td>
+                  <td>28 Clients</td>
+                  <td>Low (12%)</td>
+                  <td>1.2%</td>
+                </tr>
+                <tr>
+                  <td><strong>WAP 2</strong></td>
+                  <td>2.4 GHz - Ch 6</td>
+                  <td>0 Clients (OFFLINE)</td>
+                  <td><span style="color: var(--danger); font-weight: bold;">Severe (91%)</span></td>
+                  <td>34.8%</td>
+                </tr>
+                <tr>
+                  <td><strong>WAP 3</strong></td>
+                  <td>5.0 GHz - Ch 36</td>
+                  <td>42 Clients</td>
+                  <td>Low (5%)</td>
+                  <td>0.4%</td>
+                </tr>
+                <tr>
+                  <td><strong>WAP 4</strong></td>
+                  <td>2.4 GHz - Ch 6</td>
+                  <td>31 Clients</td>
+                  <td><span style="color: var(--warning); font-weight: bold;">High (78%)</span></td>
+                  <td>18.2%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- SVG Signal Noise Floor Curve -->
+          <div class="card" style="grid-column: span 5;">
+            <div class="card-title">2.4 GHz Spectrum Noise Floor vs Signal (Ch 6)</div>
+            <svg viewBox="0 0 300 130" style="width: 100%; height: auto;">
+              <!-- Background Grid -->
+              <line x1="30" y1="20" x2="280" y2="20" stroke="#f1f5f9" />
+              <line x1="30" y1="60" x2="280" y2="60" stroke="#f1f5f9" />
+              <line x1="30" y1="100" x2="280" y2="100" stroke="#f1f5f9" />
+              
+              <!-- Axis labels -->
+              <text x="0" y="25" fill="#94a3b8" font-size="9">-30dBm</text>
+              <text x="0" y="65" fill="#94a3b8" font-size="9">-65dBm</text>
+              <text x="0" y="105" fill="#94a3b8" font-size="9">-95dBm</text>
+
+              <!-- Signal Curve -->
+              <path d="M 30 90 Q 90 20 150 20 Q 210 20 280 90" fill="none" stroke="#0284c7" stroke-width="3"/>
+              <!-- Interference Spikes -->
+              <path d="M 110 95 L 130 50 L 150 90 L 170 45 L 190 95" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="3,3"/>
+            </svg>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-align: center; margin-top: 4px;">
+              <span style="color: #0284c7; font-weight: bold;">― Signal Strength</span> &nbsp;|&nbsp; 
+              <span style="color: #ef4444; font-weight: bold;">-- Interference Floor</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="diagnostic-panel">
+          <div class="field-group">
+            <label for="q4-select">Question 4: What is the primary radio frequency (RF) degradation factor affecting clients on the 2.4 GHz network segment?</label>
+            <select id="q4-select">
+              <option value="">-- Select RF Root Cause --</option>
+              <option value="Co-Channel Interference">Co-channel interference caused by non-standard/overlapping channel assignments</option>
+              <option value="DFS Radar Drop">DFS (Dynamic Frequency Selection) Radar Cancellation</option>
+              <option value="WPA3 Encryption Overhead">Excessive WPA3 Handshake Overhead</option>
+              <option value="Attenuation Loss">Excessive Physical Structural Attenuation</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE 4: Server Protocol Logs -->
+      <div id="server-logs" class="tab-pane">
+        <div class="grid-layout">
+          <div class="card" style="grid-column: span 12;">
+            <div class="card-title">Real-time Central Authentication & Host Service Console Logs</div>
+            <div class="console-box">
+              [10:14:02.112] <span class="log-info">[INFO]</span> Service DHCPD listening on 172.16.10.1:67...<br/>
+              [10:14:05.430] <span class="log-warn">[WARN]</span> DHCP Scope 'VLAN40_Clients' utilization exceeded 98% (250/254 leases assigned).<br/>
+              [10:14:09.881] <span class="log-err">[ERROR]</span> DHCP DISCOVER from MAC 3c:22:fb:89:12:a0 via Relay 172.16.10.254 - NAK SENT (No IP addresses remaining in pool).<br/>
+              [10:14:12.004] <span class="log-err">[ERROR]</span> DHCP DISCOVER from MAC a4:83:e7:11:43:bc via Relay 172.16.10.254 - NAK SENT (No IP addresses remaining in pool).<br/>
+              [10:14:18.721] <span class="log-info">[INFO]</span> RADIUS Auth Server: User 'j.doe' authenticated successfully via WPA2-Enterprise.<br/>
+              [10:14:22.909] <span class="log-err">[ERROR]</span> Client 172.16.10.88 dropped connection: Failed IP Renewal timeout (AP_DISASSOC_LEASE_EXPIRED).<br/>
+              [10:14:28.115] <span class="log-warn">[WARN]</span> High rate of ARP Probe timeouts detected on Switchport Gi1/0/14.
+            </div>
+          </div>
+        </div>
+
+        <div class="diagnostic-panel">
+          <div class="field-group">
+            <label for="q5-select">Question 5: According to protocol console logs, why are newly connecting wireless workstations failing to acquire network connectivity?</label>
+            <select id="q5-select">
+              <option value="">-- Select Protocol Root Cause --</option>
+              <option value="DHCP Scope Exhaustion">DHCP Scope Address Pool Exhaustion</option>
+              <option value="RADIUS Timeout">RADIUS Authentication Server Timeout</option>
+              <option value="DNS Resolution Failure">Upstream DNS Server Failure</option>
+              <option value="VLAN Trunk Mismatch">802.1Q Native VLAN Mismatch</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="submitAssessment()">Submit Diagnostic Assessment</button>
+        <button class="btn btn-secondary" onclick="resetAssessment()">Reset Assessment & Shuffles</button>
+      </div>
+
+      <!-- Result Banner -->
+      <div id="diagnostic-output"></div>
+
+    </div>
+  </main>
+
+  <script>
+    // System state tracking
+    let currentTopIP = "";
+    let currentTopGB = 0;
+
+    // Helper: Fisher-Yates array shuffling
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    // Shuffle dropdown options (preserving default option)
+    function shuffleDropdowns() {
+      const selects = document.querySelectorAll('select');
+      selects.forEach(select => {
+        const defaultOption = select.querySelector('option[value=""]');
+        const options = Array.from(select.querySelectorAll('option:not([value=""])'));
+        
+        shuffleArray(options);
+        
+        select.innerHTML = '';
+        if (defaultOption) select.appendChild(defaultOption);
+        options.forEach(opt => select.appendChild(opt));
+      });
+    }
+
+    // Randomize Host Egress Activity data without auto-sorting highest value to the top
+    function generateDynamicTrafficData() {
+      const hosts = ['172.16.10.45', '192.168.40.12', '192.168.40.15', '172.16.10.88'];
+      
+      const topHostIndex = Math.floor(Math.random() * hosts.length);
+      
+      let dataset = hosts.map((ip, index) => {
+        let gb;
+        if (index === topHostIndex) {
+          gb = (Math.random() * (120 - 80) + 80).toFixed(2);
+        } else {
+          gb = (Math.random() * (35 - 1.5) + 1.5).toFixed(2);
+        }
+
+        const pkts = (gb * (Math.random() * (0.1 - 0.05) + 0.05)).toFixed(2);
+        const flows = Math.floor(Math.random() * 80) + 5;
+        
+        return {
+          ip: ip,
+          packets: `${pkts} Mp`,
+          flows: flows,
+          gb: parseFloat(gb)
+        };
+      });
+
+      shuffleArray(dataset);
+
+      let winner = dataset[0];
+      for (let i = 1; i < dataset.length; i++) {
+        if (dataset[i].gb > winner.gb) {
+          winner = dataset[i];
+        }
+      }
+      currentTopIP = winner.ip;
+      currentTopGB = winner.gb;
+
+      const tbody = document.getElementById('egress-table-body');
+      tbody.innerHTML = dataset.map((item, index) => `
+        <tr>
+          <td>${index + 1}</td>
+          <td class="val-code">${item.ip}</td>
+          <td>${item.packets}</td>
+          <td>${item.flows}</td>
+          <td><strong>${item.gb} Gb</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    function switchPane(paneId) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      
+      document.getElementById(paneId).classList.add('active');
+      event.currentTarget.classList.add('active');
+    }
+
+    function resetAssessment() {
+      document.getElementById('q1-select').value = '';
+      document.getElementById('q2-select').value = '';
+      document.getElementById('q3-select').value = '';
+      document.getElementById('q4-select').value = '';
+      document.getElementById('q5-select').value = '';
+      
+      const output = document.getElementById('diagnostic-output');
+      output.style.display = 'none';
+      output.className = '';
+
+      generateDynamicTrafficData();
+      shuffleDropdowns();
+    }
+
+    function submitAssessment() {
+      const q1 = document.getElementById('q1-select').value;
+      const q2 = document.getElementById('q2-select').value;
+      const q3 = document.getElementById('q3-select').value;
+      const q4 = document.getElementById('q4-select').value;
+      const q5 = document.getElementById('q5-select').value;
+
+      let score = 0;
+      let logs = [];
+
+      // Evaluation Question 1
+      if (q1 === 'WAN2') {
+        score++;
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✔ Question 1: WAN Interface Selection (Correct: WAN Uplink 2)</h4>
+            <p><strong>Detailed Analysis:</strong> Real-time streaming and VoIP rely on predictable packet delivery rather than raw bandwidth. WAN Uplink 2 is superior due to its optimal <strong>0.01% packet loss</strong> rate and <strong>3.9ms jitter</strong> compared to WAN 1's degraded 2.51% packet loss.</p>
+          </div>
+        `);
+      } else {
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✖ Question 1: WAN Interface Selection (Incorrect)</h4>
+            <p><strong>Detailed Analysis:</strong> WAN Uplink 1 suffers from severe packet degradation (2.51% packet loss, 9.5ms jitter). Real-time streams require WAN Uplink 2 (0.01% loss, 3.9ms jitter).</p>
+          </div>
+        `);
+      }
+
+      // Evaluation Question 2
+      if (q2 === 'WAP 2') {
+        score++;
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✔ Question 2: Offline Component Identification (Correct: WAP 2)</h4>
+            <p><strong>Detailed Analysis:</strong> The status doughnut chart confirms 1 offline device. Correlating this with user reports confirms Wireless Access Point 2 (WAP 2) as the offline component.</p>
+          </div>
+        `);
+      } else {
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✖ Question 2: Offline Component Identification (Incorrect)</h4>
+            <p><strong>Detailed Analysis:</strong> The status ring shows 1 unit is Down. <strong>Wireless Access Point 2 (WAP 2)</strong> is the device experiencing loss of reachability.</p>
+          </div>
+        `);
+      }
+
+      // Evaluation Question 3
+      if (q3 === currentTopIP) {
+        score++;
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✔ Question 3: Traffic Anomaly Source (Correct: ${currentTopIP})</h4>
+            <p><strong>Detailed Analysis:</strong> Source IP <strong>${currentTopIP}</strong> generated the highest traffic volume in this active run with <strong>${currentTopGB} Gb</strong> transferred.</p>
+          </div>
+        `);
+      } else {
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✖ Question 3: Traffic Anomaly Source (Incorrect)</h4>
+            <p><strong>Detailed Analysis:</strong> Reviewing the current Top Host Egress Activity table shows that <strong>${currentTopIP}</strong> generated the highest volume (<strong>${currentTopGB} Gb</strong>).</p>
+          </div>
+        `);
+      }
+
+      // Evaluation Question 4 (RF Interference)
+      if (q4 === 'Co-Channel Interference') {
+        score++;
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✔ Question 4: RF Health Analysis (Correct: Co-Channel Interference)</h4>
+            <p><strong>Detailed Analysis:</strong> Co-channel interference on Channel 6 is causing 91% co-channel congestion and an elevated 34.8% frame retry rate on the 2.4 GHz spectrum band.</p>
+          </div>
+        `);
+      } else {
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✖ Question 4: RF Health Analysis (Incorrect)</h4>
+            <p><strong>Detailed Analysis:</strong> The AP Channel Matrix indicates <strong>Severe (91%) Co-Channel Congestion</strong> on Channel 6, which elevates frame retry rates on the 2.4 GHz band.</p>
+          </div>
+        `);
+      }
+
+      // Evaluation Question 5 (DHCP Server Scope)
+      if (q5 === 'DHCP Scope Exhaustion') {
+        score++;
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✔ Question 5: Server Protocol Log Analysis (Correct: DHCP Scope Exhaustion)</h4>
+            <p><strong>Detailed Analysis:</strong> The console log explicitly records: <code>DHCP DISCOVER... NAK SENT (No IP addresses remaining in pool)</code> following 98% scope utilization.</p>
+          </div>
+        `);
+      } else {
+        logs.push(`
+          <div class="explanation-item">
+            <h4>✖ Question 5: Server Protocol Log Analysis (Incorrect)</h4>
+            <p><strong>Detailed Analysis:</strong> Server logs show <code>NAK SENT (No IP addresses remaining in pool)</code>, proving the failure is caused by <strong>DHCP Scope Exhaustion</strong> rather than authentication or DNS issues.</p>
+          </div>
+        `);
+      }
+
+      const output = document.getElementById('diagnostic-output');
+      output.style.display = 'block';
+
+      if (score === 5) {
+        output.className = 'output-pass';
+        output.innerHTML = `<h3>Evaluation Score: 5/5 - All System Audits Passed</h3>` + logs.join('');
+      } else {
+        output.className = 'output-fail';
+        output.innerHTML = `<h3>Evaluation Score: ${score}/5 - Review System Audit Findings</h3>` + logs.join('');
+      }
+    }
+
+    // Initialize simulation on page load
+    window.onload = function() {
+      generateDynamicTrafficData();
+      shuffleDropdowns();
+    };
+  </script>
+</body>
+</html>
